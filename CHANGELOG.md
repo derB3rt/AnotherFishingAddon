@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.6.1 — Release infrastructure
+
+- Prepared the first automated CurseForge beta upload through GitHub Actions.
+- Updated release metadata and documentation.
+- No changes to fishing behavior, UI, saved variables or economy calculations. Forever interface 16001 remains supported.
+
 ## v0.6.0 — Initial public beta / Economy Update
 
 - Added optional economy statistics: vendor value, Auctionator cached auction-house estimates, price coverage, hourly estimates and average value per catch.

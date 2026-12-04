@@ -39,4 +39,4 @@ AFA does not generate input or cast, reel in, or apply lures on a timer. No exte
 
 ## Project status
 
-Initial source import and CurseForge distribution setup are in progress. See [CHANGELOG.md](CHANGELOG.md) for version history.
+Source is managed on GitHub. Version tags trigger beta uploads to CurseForge project 1852076; the first automated upload is pending verification. See [CHANGELOG.md](CHANGELOG.md) for version history.

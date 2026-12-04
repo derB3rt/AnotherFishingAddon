@@ -1,3 +1,6 @@
+v0.6.1 - Release infrastructure (Forever, Interface 16001)
+- Release metadata and documentation only; gameplay code and assets unchanged from v0.6.0.
+
 v0.6.0 - Economy Update (Forever, Interface 16001)
 
 - Optional economy HUD (enabled by default; toggle using Options).
@@ -13,7 +16,7 @@ v0.6.0 - Economy Update (Forever, Interface 16001)
 - Counts offered loot, not confirmed inventory receipts, consistent with Fish Log.
 - Existing bindings, equipment handling, lure logic and saved data retained.
 - Leave fishing mode, close WoW, replace only the addon folder; keep WTF.
-- v0.5.2 passed all 5 user-reported in-game UI tests. v0.6.0 needs in-game testing.
+- v0.5.2 passed all 5 user-reported in-game UI tests. v0.6.0 passed all 12 user-reported in-game economy checks.
 
 v0.5.2 - Compact Options (Forever, Interface 16001)
 
