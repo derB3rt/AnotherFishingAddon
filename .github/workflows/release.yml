@@ -1,0 +1,118 @@
+name: Forever release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: afa-forever-release
+  cancel-in-progress: false
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate and package
+        id: package
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, re, pathlib, zipfile
+          root = pathlib.Path('.')
+          toc = (root / 'AnotherFishingAddon.toc').read_text(encoding='utf-8')
+          def field(name):
+              match = re.search(r'^## ' + re.escape(name) + r':\s*([^\r\n]+)', toc, re.M)
+              if not match:
+                  raise SystemExit('Missing TOC field: ' + name)
+              return match.group(1).strip()
+          assert field('Interface') == '16001', 'Expected Forever interface 16001'
+          assert field('X-Curse-Project-ID') == '1852076', 'Wrong CurseForge project ID'
+          version = field('Version')
+          assert re.fullmatch(r'\d+\.\d+\.\d+', version), 'Invalid version'
+          if os.environ['GITHUB_REF_TYPE'] == 'tag':
+              assert os.environ['GITHUB_REF_NAME'] == 'v' + version, 'Tag and TOC version differ'
+              assert version != '0.6.0', 'Version 0.6.0 was already uploaded manually'
+          files = [root / n for n in ('AnotherFishingAddon.toc', 'AnotherFishingAddon.lua', 'Economy.lua', 'FishLog.lua', 'README.txt')]
+          files += sorted((root / 'Assets').glob('*.tga'))
+          assert len(files) >= 11 and all(p.is_file() for p in files), 'Incomplete addon source'
+          for line in toc.splitlines():
+              line = line.strip()
+              if line and not line.startswith('#'):
+                  assert (root / line).is_file(), 'Missing TOC file: ' + line
+          if (root / 'LICENSE').is_file():
+              files.append(root / 'LICENSE')
+          output = 'AnotherFishingAddon-v' + version + '-Forever.zip'
+          with zipfile.ZipFile(output, 'w', compression=zipfile.ZIP_DEFLATED) as z:
+              for p in files:
+                  z.write(p, 'AnotherFishingAddon/' + p.as_posix())
+          with zipfile.ZipFile(output) as z:
+              assert z.testzip() is None
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('version=' + version + '\nfile=' + output + '\n')
+          print('Validated package:', output)
+          PY
+
+      - name: Check Lua syntax
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lua5.1
+          for file in AnotherFishingAddon.lua FishLog.lua Economy.lua; do luac5.1 -p "$file"; done
+
+      - name: Verify CurseForge credentials and resolve Forever version
+        id: curse
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CF_API_KEY" || { echo "Missing CF_API_KEY"; exit 1; }
+          curl --fail --silent --show-error --max-time 60 \
+            -H "X-Api-Token: $CF_API_KEY" \
+            https://wow.curseforge.com/api/game/versions > "$RUNNER_TEMP/cf-versions.json"
+          version_id=$(jq -er '[.[] | select(.name == "1.60.1") | .id] | unique | if length == 1 then .[0] else error("Expected exactly one Forever 1.60.1 version ID") end' "$RUNNER_TEMP/cf-versions.json")
+          echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
+          echo "Forever 1.60.1 resolved; API token accepted."
+
+      - name: Publish beta to CurseForge
+        if: github.ref_type == 'tag' && github.event_name == 'push'
+        env:
+          CF_API_KEY: ${{ secrets.CF_API_KEY }}
+          AFA_VERSION: ${{ steps.package.outputs.version }}
+          AFA_ZIP: ${{ steps.package.outputs.file }}
+          CF_GAME_VERSION_ID: ${{ steps.curse.outputs.version_id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os, re, json, pathlib
+          version = os.environ['AFA_VERSION']
+          changelog = pathlib.Path('CHANGELOG.md').read_text(encoding='utf-8')
+          match = re.search(r'^## v' + re.escape(version) + r'(?:\s|$).*?(?=^## |\Z)', changelog, re.M | re.S)
+          if not match:
+              raise SystemExit('Add a changelog entry for v' + version)
+          metadata = {
+              'changelog': match.group().strip(),
+              'changelogType': 'markdown',
+              'displayName': 'Another Fishing Addon v' + version + ' - Forever',
+              'gameVersions': [int(os.environ['CF_GAME_VERSION_ID'])],
+              'releaseType': 'beta',
+              'relations': {'projects': [{'slug': 'auctionator', 'type': 'optionalDependency'}]}
+          }
+          pathlib.Path(os.environ['RUNNER_TEMP'], 'cf-metadata.json').write_text(json.dumps(metadata), encoding='utf-8')
+          PY
+          curl --fail-with-body --silent --show-error --max-time 120 \
+            -H "X-Api-Token: $CF_API_KEY" \
+            -F "metadata=<$RUNNER_TEMP/cf-metadata.json" \
+            -F "file=@$AFA_ZIP;type=application/zip" \
+            https://wow.curseforge.com/api/projects/1852076/upload-file \
+            > "$RUNNER_TEMP/cf-upload.json"
+          jq -er '"CurseForge file ID: " + (.id | tostring)' "$RUNNER_TEMP/cf-upload.json"
