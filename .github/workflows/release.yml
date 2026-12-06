@@ -67,6 +67,14 @@ jobs:
           sudo apt-get install -y -qq lua5.1
           for file in AnotherFishingAddon.lua FishLog.lua Economy.lua; do luac5.1 -p "$file"; done
 
+      - name: Store test ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.file }}
+          path: ${{ steps.package.outputs.file }}
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Verify CurseForge credentials and resolve Forever version
         id: curse
         env:

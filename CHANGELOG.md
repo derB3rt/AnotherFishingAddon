@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.6.2 — Keybinding and character quality of life
+
+- Change fishing and toggle bindings during an active session outside combat and equipment transitions.
+- Click a binding, press a keyboard key, scroll the wheel or press a supported mouse side button, then Save. Escape cancels capture.
+- Clear previous overrides when switching keys; restore the old binding if rebinding fails.
+- Show saving feedback and warn about existing base-game bindings.
+- Share key bindings, dashboard position, economy visibility and lure preference across characters. The first character loaded after upgrading seeds shared preferences from its previous settings.
+- Preserve per-character Fish Log, equipment snapshots and other character data. Existing fishing actions still require manual input.
+- Forever interface 16001. In-game verification pending.
+
 ## v0.6.1 — Release infrastructure
 
 - Prepared the first automated CurseForge beta upload through GitHub Actions.

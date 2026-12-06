@@ -1,9 +1,10 @@
 ## Interface: 16001
 ## Title: Another Fishing Addon
 ## Notes: Minimalist manual fishing companion for WoW Forever
-## Version: 0.6.1
+## Version: 0.6.2
 ## X-Curse-Project-ID: 1852076
 ## OptionalDeps: Auctionator
+## SavedVariables: AnotherFishingAddonSettings
 ## SavedVariablesPerCharacter: AnotherFishingAddonDB
 Economy.lua
 FishLog.lua

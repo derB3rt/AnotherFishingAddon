@@ -3,12 +3,13 @@ local f = CreateFrame("Frame")
 local keys = CreateFrame("Frame")
 local toggleOwner = CreateFrame("Frame")
 local active, pending, db = false, false, nil
+local prefs -- account-wide preferences only; character data remains in db
 local expectedPole
 local _,_,_,interface = GetBuildInfo()
 local retail = interface >= 100000
 local supported = retail or (interface >= 16000 and interface < 17000)
-local function toggleKey() return db and db.toggleKey or "F8" end
-local function fishKey() return db and db.fishKey or "MOUSEWHEELDOWN" end
+local function toggleKey() return prefs and prefs.toggleKey or "F8" end
+local function fishKey() return prefs and prefs.fishKey or "MOUSEWHEELDOWN" end
 local function keyText(key)
   if key=="MOUSEWHEELDOWN" then return "Wheel down" end
   if key=="MOUSEWHEELUP" then return "Wheel up" end
@@ -161,7 +162,7 @@ hud:SetScript("OnDragStop",function(self)
   if x and y and px and py then
     local dx,dy=x-px,y-py
     self:ClearAllPoints(); self:SetPoint("CENTER",UIParent,"CENTER",dx,dy)
-    if db then db.hudPosition={x=dx,y=dy} end
+    if prefs then prefs.hudPosition={x=dx,y=dy} end
   end
 end)
 local gold={.89,.77,.49}; local grey={.66,.68,.70}; local white={.97,.98,.98}
@@ -234,7 +235,7 @@ econField("vendorRate","Vendor / h",0,-36); econField("auctionRate","AH / h",119
 local coverage=label(economy,10,0,-77,grey,"Prices: Vendor 0/0 | AH 0/0")
 local economyLast=-math.huge
 local function layoutEconomy()
-  local on=db and db.showEconomy~=false; local dy=on and 99 or 0
+  local on=prefs and prefs.showEconomy~=false; local dy=on and 99 or 0
   hud:SetSize(370,230+dy); hudBackground:SetSize(370,230+dy)
   status:ClearAllPoints(); status:SetPoint("TOPLEFT",hud,"TOPLEFT",13,-119-dy)
   fishFooter:ClearAllPoints(); fishFooter:SetPoint("TOPLEFT",hud,"TOPLEFT",13,-209-dy)
@@ -247,7 +248,7 @@ local function updateStats()
   countText:SetText(tostring(catchCount))
   local elapsed=sessionStart and (GetTime()-sessionStart) or 0
   rateText:SetText(elapsed>=60 and tostring(math.floor(catchCount*3600/elapsed+.5)) or "–")
-  if db and db.showEconomy~=false and GetTime()-economyLast>=2 then
+  if prefs and prefs.showEconomy~=false and GetTime()-economyLast>=2 then
     economyLast=GetTime(); local E=ns.Economy; local v=E.Session()
     valueFields.vendor:SetText(E.Display(v,"vendor")); valueFields.auction:SetText(E.Display(v,"auction"))
     valueFields.time:SetText(string.format("%02d:%02d",math.floor(elapsed/60),math.floor(elapsed)%60))
@@ -319,7 +320,7 @@ lureButton:HookScript("PostClick",function(_,_,down)
   lureAttempted=true; lureAttemptAt=GetTime()
   C_Timer.After(0,function() if active then refreshFishingBinding(true) end end)
 end)
-refreshFishingBinding=function(force)
+refreshFishingBinding=function(force, nonfatal)
   if not active or not fishingSpell or InCombatLockdown() then return true end
   local channel=UnitChannelInfo("player")
   if issecretvalue and issecretvalue(channel) then return true end
@@ -330,7 +331,7 @@ refreshFishingBinding=function(force)
   lureMissing=missing
   local action=channel==fishingSpell and "interact" or "cast"
   local candidate
-  if action=="cast" and missing and db.autoLure and not lureAttempted then
+  if action=="cast" and missing and prefs.autoLure and not lureAttempted then
     candidate=bestLure()
     if candidate then action="lure" end
   end
@@ -352,6 +353,7 @@ refreshFishingBinding=function(force)
       ok,result=apiCall(SetOverrideBindingSpell,keys,true,fishKey(),fishingSpell)
     end
     if not ok or result==false then
+      if nonfatal then return false end
       stopMode(); msg("Fishing binding failed. Use /afa to check bindings and restore equipment if needed.")
       return false
     end
@@ -436,7 +438,8 @@ button:RegisterForClicks("AnyUp")
 button:SetScript("OnClick",toggle)
 local function bindToggle()
   if InCombatLockdown() or not supported then return false end
-  ClearOverrideBindings(toggleOwner)
+  local cleared,clearResult=apiCall(ClearOverrideBindings,toggleOwner)
+  if not cleared or clearResult==false then return false end
   local ok,result=apiCall(SetOverrideBindingClick,toggleOwner,true,toggleKey(),"AnotherFishingAddonToggle","LeftButton")
   return ok and result~=false
 end
@@ -459,15 +462,23 @@ f:SetScript("OnEvent",function(_,event,arg)
   if event=="ADDON_LOADED" and arg==ADDON then
     AnotherFishingAddonDB=AnotherFishingAddonDB or {}; db=AnotherFishingAddonDB
     ns.FishLog.Init(db)
-    db.toggleKey=db.toggleKey or "F8"; db.fishKey=db.fishKey or "MOUSEWHEELDOWN"
-    if db.autoLure==nil then db.autoLure=false end
-    if db.showEconomy==nil then db.showEconomy=true end
+    -- First character loaded after upgrading seeds the shared preferences. Do not move character data.
+    if type(AnotherFishingAddonSettings)~="table" then
+      AnotherFishingAddonSettings={}
+      for _,k in ipairs({"toggleKey","fishKey","autoLure","showEconomy","hudPosition"}) do
+        AnotherFishingAddonSettings[k]=db[k]
+      end
+    end
+    prefs=AnotherFishingAddonSettings
+    prefs.toggleKey=prefs.toggleKey or "F8"; prefs.fishKey=prefs.fishKey or "MOUSEWHEELDOWN"
+    if prefs.autoLure==nil then prefs.autoLure=false end
+    if prefs.showEconomy==nil then prefs.showEconomy=true end
     layoutEconomy()
-    if db.toggleKey==db.fishKey then db.toggleKey="F8"; db.fishKey="MOUSEWHEELDOWN" end
+    if prefs.toggleKey==prefs.fishKey then prefs.toggleKey="F8"; prefs.fishKey="MOUSEWHEELDOWN" end
   elseif event=="PLAYER_LOGIN" then
     restoreSettings(); bindToggle()
-    if db.hudPosition then
-      hud:ClearAllPoints(); hud:SetPoint("CENTER",UIParent,"CENTER",db.hudPosition.x,db.hudPosition.y)
+    if prefs.hudPosition then
+      hud:ClearAllPoints(); hud:SetPoint("CENTER",UIParent,"CENTER",prefs.hudPosition.x,prefs.hudPosition.y)
     end
     if db.snapshot then show("Equipment restore pending","Toggle key: restore saved equipment") end
   elseif event=="PLAYER_EQUIPMENT_CHANGED" then
@@ -478,7 +489,7 @@ f:SetScript("OnEvent",function(_,event,arg)
   elseif event=="LOOT_CLOSED" then
     lootSeen=false
   elseif event=="BAG_UPDATE_DELAYED" then
-    if active and db.autoLure and not lureAttempted then refreshFishingBinding(true) end
+    if active and prefs.autoLure and not lureAttempted then refreshFishingBinding(true) end
   elseif event:match("^UNIT_SPELLCAST_") and arg=="player" then
     if active then
       local channel=UnitChannelInfo("player")
@@ -503,7 +514,7 @@ f:SetScript("OnEvent",function(_,event,arg)
 end)
 -- Configuration: changes only while inactive, outside combat. No simulated input.
 local config=CreateFrame("Frame",nil,UIParent)
-config:SetSize(370,338); config:SetPoint("CENTER"); config:SetFrameStrata("DIALOG")
+config:SetSize(370,364); config:SetPoint("CENTER"); config:SetFrameStrata("DIALOG")
 config:SetMovable(true); config:EnableMouse(true); config:SetClampedToScreen(true)
 config:RegisterForDrag("LeftButton"); config:SetScript("OnDragStart",config.StartMoving); config:SetScript("OnDragStop",config.StopMovingOrSizing)
 tex(config,"Panel",370,338,0,0,"BACKGROUND")
@@ -514,15 +525,21 @@ local function smallButton(title,w,x,y,callback)
   b:SetSize(w,23); b:SetPoint("TOPLEFT",config,"TOPLEFT",x,y); b:SetText(title); b:SetScript("OnClick",callback); return b
 end
 local toggleInput,fishInput
-local function edit(x,y)
-  local e=CreateFrame("EditBox",nil,config,"InputBoxTemplate")
-  e:SetSize(135,25); e:SetPoint("TOPLEFT",config,"TOPLEFT",x,y); e:SetAutoFocus(false); e:SetMaxLetters(32)
-  e:SetScript("OnEscapePressed",function(self) self:ClearFocus() end); return e
+local draftToggle,draftFish
+local startCapture
+local function bindingButton(x,y,which)
+  local b=CreateFrame("Button",nil,config,"UIPanelButtonTemplate")
+  b:SetSize(135,25); b:SetPoint("TOPLEFT",config,"TOPLEFT",x,y)
+  b:SetScript("OnClick",function() startCapture(which) end)
+  return b
 end
 label(config,12,14,-70,white,"Toggle Fishing Mode")
 label(config,12,14,-104,white,"Cast / Reel in")
-toggleInput=edit(218,-64); fishInput=edit(218,-98)
-local info=label(config,10,14,-139,grey,"Examples: F, SPACE, F8, BUTTON4, MOUSEWHEELDOWN")
+toggleInput=bindingButton(218,-64,"toggle"); fishInput=bindingButton(218,-98,"fish")
+local info=label(config,10,14,-134,grey,"Click a binding, press a key, then Save.")
+info:SetWidth(342); info:SetJustifyH("LEFT")
+local bindingHint=label(config,10,14,-161,grey,"Settings shared across characters.")
+bindingHint:SetWidth(342); bindingHint:SetJustifyH("LEFT")
 local function normalize(value)
   local k=value:upper():gsub("^%s+",""):gsub("%s+$","")
   if k=="WHEEL DOWN" then k="MOUSEWHEELDOWN" elseif k=="WHEEL UP" then k="MOUSEWHEELUP" end
@@ -540,50 +557,149 @@ local function normalize(value)
   -- WoW canonical modifier order.
   return (used.ALT and "ALT-" or "")..(used.CTRL and "CTRL-" or "")..(used.SHIFT and "SHIFT-" or "")..rest
 end
+local function setDraft(t,k)
+  draftToggle,draftFish=t,k
+  toggleInput:SetText(keyText(t)); fishInput:SetText(keyText(k))
+end
+local function conflictHint(t,k)
+  local conflicts={}
+  if GetBindingAction then
+    for _,pair in ipairs({{t,"Toggle"},{k,"Fishing"}}) do
+      local ok,a=apiCall(GetBindingAction,pair[1],false)
+      if ok and type(a)=="string" and a~="" then conflicts[#conflicts+1]=pair[2]..": "..pair[1].." already bound" end
+    end
+  end
+  bindingHint:SetText(#conflicts>0 and table.concat(conflicts," | ") or "Settings shared across characters.")
+  bindingHint:SetTextColor(unpack(#conflicts>0 and gold or grey))
+end
+local function applyBindings(t,k)
+  -- Clear both AFA owners first, so swapped keys cannot leave an old override behind.
+  local ok,result=clearKeys()
+  if not ok or result==false then return false end
+  prefs.toggleKey,prefs.fishKey=t,k
+  if not bindToggle() then return false end
+  if active then
+    boundAction=nil
+    if not refreshFishingBinding(true,true) then return false end
+  end
+  return true
+end
 local function saveBindings(t,k)
-  if active or pending or db.snapshot or InCombatLockdown() then return false,"Exit fishing mode and combat first." end
+  if not prefs then return false,"Settings not loaded." end
+  if InCombatLockdown() then return false,"Change bindings after combat." end
+  if pending or (db.snapshot and not active) then return false,"Finish restoring equipment first." end
   t,k=normalize(t),normalize(k)
-  if not t or not k then return false,"Invalid key. Use a supported key name." end
+  if not t or not k then return false,"Invalid key. Choose a supported key." end
   if t==k then return false,"Toggle and fishing keys must be different." end
-  local oldT,oldK=db.toggleKey,db.fishKey
-  db.toggleKey,db.fishKey=t,k
-  if not bindToggle() then db.toggleKey,db.fishKey=oldT,oldK; bindToggle(); return false,"Could not bind toggle key." end
-  toggleInput:SetText(t); fishInput:SetText(k)
-  return true,"Saved. Original fishing binding returns on exit."
+  local oldT,oldK=toggleKey(),fishKey()
+  if (t~=oldT or k~=oldK) and not applyBindings(t,k) then
+    prefs.toggleKey,prefs.fishKey=oldT,oldK
+    if not applyBindings(oldT,oldK) then
+      stopMode()
+      return false,"Binding restore failed. Check equipment and reload out of combat."
+    end
+    return false,"Could not change bindings; previous keys restored."
+  end
+  setDraft(t,k); conflictHint(t,k)
+  return true,"Settings saved. Fishing key restored on exit."
 end
 local function apply(t,k)
-  local ok,reason=saveBindings(t,k); info:SetText(reason); msg(reason)
-  toggleInput:ClearFocus(); fishInput:ClearFocus()
+  local ok,reason=saveBindings(t,k)
+  info:SetText(reason); info:SetTextColor(unpack(ok and {.24,.83,.44} or gold)); msg(reason)
 end
-smallButton("Save",74,282,-301,function() apply(toggleInput:GetText(),fishInput:GetText()) end)
-smallButton("Defaults",80,14,-301,function() apply("F8","MOUSEWHEELDOWN") end)
-smallButton("Close",72,100,-301,function() config:Hide() end)
-label(config,10,14,-159,grey,"Toggle reserved while AFA is loaded; fishing key only while active.")
+local capture=CreateFrame("Frame",nil,config)
+capture:SetAllPoints(config); capture:SetFrameLevel(config:GetFrameLevel()+20)
+capture:EnableMouse(true); capture:EnableMouseWheel(true)
+local shade=capture:CreateTexture(nil,"BACKGROUND"); shade:SetAllPoints(); shade:SetColorTexture(.06,.07,.08,.98)
+local capTitle=capture:CreateFontString(nil,"OVERLAY","GameFontNormalLarge"); capTitle:SetPoint("CENTER",0,28); capTitle:SetText("Press a key ...")
+local capHint=capture:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); capHint:SetPoint("CENTER",0,-4); capHint:SetText("Keyboard, mouse wheel or side button")
+local capCancel=capture:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall"); capCancel:SetPoint("CENTER",0,-28); capCancel:SetText("Esc or left click to cancel")
+local capturing,pressedKey,pressedChord
+local function cancelCapture()
+  capturing,pressedKey,pressedChord=nil,nil,nil
+  capture:EnableKeyboard(false); capture:Hide()
+end
+local function withModifiers(k)
+  return ((IsAltKeyDown and IsAltKeyDown()) and "ALT-" or "")..
+    ((IsControlKeyDown and IsControlKeyDown()) and "CTRL-" or "")..
+    ((IsShiftKeyDown and IsShiftKeyDown()) and "SHIFT-" or "")..k
+end
+local function finishCapture(k)
+  if not capturing then return end
+  if InCombatLockdown() then cancelCapture(); return end
+  local key=normalize(k)
+  if not key then capTitle:SetText("Unsupported key. Try again."); return end
+  local which=capturing; cancelCapture()
+  if which=="toggle" then setDraft(key,draftFish) else setDraft(draftToggle,key) end
+  if draftToggle==draftFish then
+    info:SetText("Choose different keys before saving."); info:SetTextColor(unpack(gold))
+  else
+    info:SetText("Press Save to apply your new bindings."); info:SetTextColor(unpack(grey))
+  end
+  conflictHint(draftToggle,draftFish)
+end
+startCapture=function(which)
+  if InCombatLockdown() then msg("Change bindings after combat."); return end
+  if not capture.SetPropagateKeyboardInput then msg("Key capture unavailable; use /afa key or /afa togglekey."); return end
+  capturing=which; pressedKey,pressedChord=nil,nil; capTitle:SetText("Press a key ...")
+  capture:SetPropagateKeyboardInput(false)
+  capture:Show(); capture:EnableKeyboard(true)
+end
+capture:SetScript("OnKeyDown",function(_,key)
+  if key=="ESCAPE" then pressedKey=key; pressedChord=nil; return end
+  if key:match("SHIFT$") or key:match("CTRL$") or key:match("ALT$") then return end
+  if not pressedKey then pressedKey=key; pressedChord=withModifiers(key) end
+end)
+capture:SetScript("OnKeyUp",function(_,key)
+  if key~=pressedKey then return end
+  local chord=pressedChord; pressedKey,pressedChord=nil,nil
+  if key=="ESCAPE" then cancelCapture() elseif chord then finishCapture(chord) end
+end)
+capture:SetScript("OnMouseWheel",function(_,delta)
+  if delta~=0 then finishCapture(withModifiers(delta>0 and "MOUSEWHEELUP" or "MOUSEWHEELDOWN")) end
+end)
+capture:SetScript("OnMouseUp",function(_,key)
+  if key=="LeftButton" then cancelCapture(); return end
+  local k=key=="MiddleButton" and "BUTTON3" or key:upper()
+  if k=="BUTTON4" or k=="BUTTON5" or k=="BUTTON3" then finishCapture(withModifiers(k)) end
+end)
+capture:RegisterEvent("PLAYER_REGEN_DISABLED")
+capture:SetScript("OnEvent",cancelCapture)
+config:HookScript("OnHide",cancelCapture)
+capture:Hide()
+smallButton("Save",74,282,-327,function() apply(draftToggle,draftFish) end)
+smallButton("Defaults",80,14,-327,function()
+  setDraft("F8","MOUSEWHEELDOWN"); conflictHint(draftToggle,draftFish)
+  info:SetText("Defaults selected. Press Save to apply."); info:SetTextColor(unpack(grey))
+end)
+smallButton("Close",72,100,-327,function() config:Hide() end)
+label(config,10,14,-187,grey,"Toggle reserved while loaded; fishing key only while active.")
 local autoLureCheck=CreateFrame("CheckButton",nil,config,"UICheckButtonTemplate")
-autoLureCheck:SetSize(24,24); autoLureCheck:SetPoint("TOPLEFT",config,"TOPLEFT",14,-183)
-label(config,12,43,-189,white,"Auto-apply best lure")
-label(config,10,14,-215,grey,"Uses your next fishing input; no lure required to fish.")
+autoLureCheck:SetSize(24,24); autoLureCheck:SetPoint("TOPLEFT",config,"TOPLEFT",14,-209)
+label(config,12,43,-215,white,"Auto-apply best lure")
+label(config,10,14,-241,grey,"Uses your next fishing input; no lure required to fish.")
 autoLureCheck:SetScript("OnClick",function(self)
   if not db then return end
-  if InCombatLockdown() then self:SetChecked(db.autoLure); msg("Change lure settings after combat."); return end
-  db.autoLure=self:GetChecked() and true or false
+  if InCombatLockdown() then self:SetChecked(prefs.autoLure); msg("Change lure settings after combat."); return end
+  prefs.autoLure=self:GetChecked() and true or false
   lureAttempted=false; lureAttemptAt=nil
   if active then refreshFishingBinding(true) end
-  msg(db.autoLure and "Auto-apply best lure enabled." or "Auto-apply best lure disabled.")
+  msg(prefs.autoLure and "Auto-apply best lure enabled." or "Auto-apply best lure disabled.")
 end)
 local economyCheck=CreateFrame("CheckButton",nil,config,"UICheckButtonTemplate")
-economyCheck:SetSize(24,24); economyCheck:SetPoint("TOPLEFT",config,"TOPLEFT",14,-235)
-label(config,12,43,-241,white,"Show economy statistics")
-label(config,10,14,-267,grey,"Vendor + cached Auctionator prices (optional).")
+economyCheck:SetSize(24,24); economyCheck:SetPoint("TOPLEFT",config,"TOPLEFT",14,-261)
+label(config,12,43,-267,white,"Show economy statistics")
+label(config,10,14,-293,grey,"Vendor + cached Auctionator prices (optional).")
 economyCheck:SetScript("OnClick",function(self)
   if not db then return end
-  db.showEconomy=self:GetChecked() and true or false; layoutEconomy(); updateStats()
+  prefs.showEconomy=self:GetChecked() and true or false; layoutEconomy(); updateStats()
 end)
 config:Hide()
 openConfig=function()
   if not db then return end
   if config:IsShown() then config:Hide(); return end
-  toggleInput:SetText(toggleKey()); fishInput:SetText(fishKey()); autoLureCheck:SetChecked(db.autoLure); economyCheck:SetChecked(db.showEconomy); info:SetText("Examples: F, SPACE, F8, BUTTON4, MOUSEWHEELDOWN"); config:Show()
+  setDraft(toggleKey(),fishKey()); autoLureCheck:SetChecked(prefs.autoLure); economyCheck:SetChecked(prefs.showEconomy)
+  info:SetText("Click a binding, press a key, then Save."); info:SetTextColor(unpack(grey)); conflictHint(draftToggle,draftFish); config:Show()
 end
 
 SLASH_ANOTHERFISHINGADDON1="/afa"

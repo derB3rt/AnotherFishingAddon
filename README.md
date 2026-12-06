@@ -23,7 +23,8 @@ Copy the `AnotherFishingAddon` addon folder into your WoW Forever `Interface/Add
 - `F8`: toggle fishing mode (default).
 - Mouse wheel down: cast or reel in (default). Each action requires its own manual input.
 - `/afa`: open settings, or click the gear icon in the dashboard.
-- `/afa key F`: change the fishing binding to F.
+- Click a key binding in Options, press your desired key, then Save; or use `/afa key F`.
+- Bindings and general preferences are shared across characters. Load your preferred character first after upgrading. Fish history and equipment snapshots remain per character.
 - `/afa log`: open the Fish Log.
 
 ## Economy and fishing statistics
@@ -39,4 +40,4 @@ AFA does not generate input or cast, reel in, or apply lures on a timer. No exte
 
 ## Project status
 
-Source is managed on GitHub. Version tags trigger beta uploads to CurseForge project 1852076; the first automated upload is pending verification. See [CHANGELOG.md](CHANGELOG.md) for version history.
+Source is managed on GitHub. Version tags trigger beta uploads to CurseForge project 1852076; v0.6.1 automated upload succeeded. v0.6.2 is pending in-game verification. See [CHANGELOG.md](CHANGELOG.md) for version history.

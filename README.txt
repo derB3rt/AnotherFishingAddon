@@ -1,3 +1,9 @@
+v0.6.2 - Keybinding and character quality of life (Forever, Interface 16001)
+- Click a binding, press a key / wheel / side button, then Save. Escape cancels.
+- Rebinding is supported while fishing outside combat and equipment transitions.
+- First character loaded after upgrading seeds account-wide preferences. Character fishing history and equipment remain separate.
+- In-game testing pending. Slash commands remain available.
+
 v0.6.1 - Release infrastructure (Forever, Interface 16001)
 - Release metadata and documentation only; gameplay code and assets unchanged from v0.6.0.
 
