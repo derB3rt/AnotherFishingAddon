@@ -2,6 +2,8 @@
 
 ## v0.6.2 — Keybinding and character quality of life
 
+- Keep the options background anchored to the full window so footer buttons remain inside the panel.
+
 - Change fishing and toggle bindings during an active session outside combat and equipment transitions.
 - Click a binding, press a keyboard key, scroll the wheel or press a supported mouse side button, then Save. Escape cancels capture.
 - Clear previous overrides when switching keys; restore the old binding if rebinding fails.
