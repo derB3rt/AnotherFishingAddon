@@ -92,7 +92,7 @@ jobs:
           echo "version_id=$version_id" >> "$GITHUB_OUTPUT"
           echo "Forever 1.60.1 resolved; API token accepted."
 
-      - name: Publish beta to CurseForge
+      - name: Publish release to CurseForge
         if: github.ref_type == 'tag' && github.event_name == 'push'
         env:
           CF_API_KEY: ${{ secrets.CF_API_KEY }}
@@ -114,7 +114,7 @@ jobs:
               'changelogType': 'markdown',
               'displayName': 'Another Fishing Addon v' + version + ' - Forever',
               'gameVersions': [int(os.environ['CF_GAME_VERSION_ID'])],
-              'releaseType': 'beta',
+              'releaseType': 'release',
               'relations': {'projects': [{'slug': 'auctionator', 'type': 'optionalDependency'}]}
           }
           pathlib.Path(os.environ['RUNNER_TEMP'], 'cf-metadata.json').write_text(json.dumps(metadata), encoding='utf-8')

@@ -16,7 +16,7 @@ A lightweight, minimalist fishing companion for World of Warcraft Forever.
 
 ## Installation
 
-Copy the `AnotherFishingAddon` addon folder into your WoW Forever `Interface/AddOns` directory. When updating, exit fishing mode and close WoW first. Keep your `WTF` folder to preserve per-character settings and fishing history.
+Copy the `AnotherFishingAddon` addon folder into your WoW Forever `Interface/AddOns` directory. When updating, exit fishing mode and close WoW first. Keep your `WTF` folder to preserve account-wide preferences and per-character fishing history.
 
 ## Usage
 
@@ -33,11 +33,15 @@ Auctionator is optional. Its locally cached prices provide estimates, not actual
 
 ## Compatibility
 
-- WoW Forever, interface 16001: version 0.6.0 passed all 12 user-reported economy regression checks.
+- WoW Forever, interface 16001 (game version 1.60.1): v0.6.2 is the first stable release, tested in-game by the developer.
 - Retail: not currently supported as a tested release.
 
 AFA does not generate input or cast, reel in, or apply lures on a timer. No external program is required.
 
 ## Project status
 
-Source is managed on GitHub. Version tags trigger beta uploads to CurseForge project 1852076; v0.6.1 automated upload succeeded. v0.6.2 is pending in-game verification. See [CHANGELOG.md](CHANGELOG.md) for version history.
+v0.6.2 is the first stable release of AFA for WoW Forever, published on GitHub and CurseForge on 7 December 2026 (stable promotion). Future version tags trigger regular release uploads to CurseForge project 1852076; pushes to `main` validate and package the addon without publishing.
+
+- [Download on CurseForge](https://www.curseforge.com/wow/addons/another-fishing-addon)
+- [GitHub releases](https://github.com/derB3rt/AnotherFishingAddon/releases)
+- [Changelog](CHANGELOG.md)
